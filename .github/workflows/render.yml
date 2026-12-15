@@ -1,0 +1,57 @@
+name: render-warung-ngutang
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  chunk:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { idx: "00", start: 0,    count: 109 }
+          - { idx: "01", start: 109,  count: 109 }
+          - { idx: "02", start: 218,  count: 109 }
+          - { idx: "03", start: 327,  count: 109 }
+          - { idx: "04", start: 436,  count: 109 }
+          - { idx: "05", start: 545,  count: 109 }
+          - { idx: "06", start: 654,  count: 109 }
+          - { idx: "07", start: 763,  count: 109 }
+          - { idx: "08", start: 872,  count: 109 }
+          - { idx: "09", start: 981,  count: 109 }
+          - { idx: "10", start: 1090, count: 109 }
+          - { idx: "11", start: 1199, count: 107 }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Render chunk ${{ matrix.idx }}
+        run: |
+          mkdir -p chunks
+          bash scripts/render_chunk.sh ${{ matrix.start }} ${{ matrix.count }} \
+            "$GITHUB_WORKSPACE/chunks/chunk-${{ matrix.idx }}.mp4"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.idx }}
+          path: chunks/chunk-${{ matrix.idx }}.mp4
+          retention-days: 3
+  assemble:
+    needs: chunk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: chunk-*
+          path: chunks
+          merge-multiple: true
+      - name: Assemble final
+        run: bash scripts/assemble.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: warung-ngutang-FINAL
+          path: warung-ngutang-FINAL.mp4
+          retention-days: 7
